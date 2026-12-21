@@ -1,13 +1,13 @@
 import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
 
-/** What the tests launch through dgpuj: it says what it was given and where it is. */
+/** What the tests launch: it prints what it was given. */
 public class Probe {
     static int depth(int n) {
         return n == 0 ? 0 : 1 + depth(n - 1);
     }
 
-    // Code points, so that what is compared never passes through stdout's encoding.
+    // As code points, so that stdout's encoding does not matter.
     static String hex(String s) {
         StringBuilder out = new StringBuilder();
         s.codePoints().forEach(c -> out.append(Integer.toHexString(c)).append(' '));

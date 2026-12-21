@@ -23,8 +23,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      # Static against musl, so that the binary asks nothing of the libc of
-      # the machine it lands on.
+      # Static against musl: no dependence on the host's libc.
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y musl-tools
@@ -32,9 +31,8 @@ jobs:
       - if: runner.os == 'Windows'
         run: echo "C:\Program Files\LLVM\bin" >> "$GITHUB_PATH"
       - run: make TARGET=${{ matrix.target }}
-      # An archive, so that unpacking restores the +x bit on Unix (consumers
-      # like @opys/dgpuj extract a single file). .zip on Windows, .tar.gz
-      # elsewhere; the binary sits at the archive root.
+      # An archive keeps the +x bit. The binary is at its root, where
+      # @opys/dgpuj looks for it.
       - name: Package archive
         run: |
           mkdir -p dist

@@ -12,11 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
-        # The oldest a game still asks for, the one most do, and the newest.
+        # Oldest, most common and newest for games.
         java: ['8', '17', '25']
         include:
-          # Windows on ARM, where an image is built differently and cannot be
-          # run anywhere else. Never in the way of the rest.
+          # Windows on ARM, allowed to fail.
           - { os: windows-11-arm, java: '21', target: aarch64-pc-windows-msvc, experimental: true }
     continue-on-error: ${{ matrix.experimental == true }}
     defaults:
@@ -24,14 +23,13 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      # Two JDKs: the one the tests launch, and another to put on PATH, since
-      # picking up a stranger's java.dll from there is one of the things tested.
+      # A second JDK, which the tests put on PATH.
       - uses: actions/setup-java@v5
         with: { distribution: zulu, java-version: '17' }
       - run: echo "OTHER_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v5
         with: { distribution: zulu, java-version: '${{ matrix.java }}' }
-      # A static binary a few kilobytes long, as a release is built.
+      # Static against musl, as releases are.
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y musl-tools

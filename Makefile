@@ -1,15 +1,11 @@
-# dgpuj is one C file.
-#
 #   make                  ./dgpuj, or ./dgpuj.exe, for this machine
-#   make TARGET=<triple>  for another: a Rust-style triple, as the release
-#                         archives are named
-#   make test             launch $JAVA_HOME through it, every way the tests know
+#   make TARGET=<triple>  for another, e.g. x86_64-pc-windows-msvc
+#   make test             test against $JAVA_HOME, a JDK; $OTHER_JAVA_HOME is
+#                         a second JDK, which the tests put on PATH
 #   make clean
 #
-# A Windows target builds anywhere there is clang, lld-link and llvm-dlltool;
-# nothing of Windows is needed, not even its headers. The others build where
-# they run. The tests are Java and compiled here, so $JAVA_HOME has to be a
-# JDK; $OTHER_JAVA_HOME is a second one, a stranger for PATH.
+# Windows targets build anywhere with clang, lld-link and llvm-dlltool. The
+# others build only where they run.
 
 ARCH := $(patsubst arm64,aarch64,$(patsubst amd64,x86_64,$(shell uname -m)))
 OS := $(shell uname -s)
@@ -24,9 +20,8 @@ TARGET ?= $(HOST)
 
 WARNINGS := -Wall -Wextra -Werror
 
-# What the binary was last built for. Two targets share a file name, and make
-# tells a stale file by its date alone: without this, asking for the other
-# Windows would be answered with the one already there.
+# The last target built, so that switching between targets with the same
+# file name rebuilds.
 .target: FORCE
 	@echo '$(TARGET) $(CC)' | cmp -s - $@ || echo '$(TARGET) $(CC)' > $@
 FORCE:
@@ -37,24 +32,19 @@ BIN := dgpuj.exe
 
 ifeq ($(TARGET),x86_64-pc-windows-msvc)
 MACHINE := i386:x86-64
-# One section, aligned to nothing, at a fixed address so that there is no
-# relocation table to carry: what gets it into a packet.
+# One section at a fixed address, with no relocations: under one TCP packet.
 LAYOUT := -align:4 -filealign:4 -fixed -dynamicbase:no -ignore:4108 \
 	-merge:.rdata=.text -merge:.data=.text -merge:.pdata=.text \
 	-section:.text,erw
 else
-# Windows on ARM takes none of that: an image there can always move, and one
-# laid out like this it will not load. So an ordinary layout, which comes to
-# a few kilobytes.
+# ARM64 images must be relocatable, so an ordinary layout.
 MACHINE := arm64
 LAYOUT :=
 endif
 
-# kernel32's import library is made from the names dgpuj.c declares, and the
-# stub is what a PE has to begin with and no program for DOS after it. The
-# linker's options are spelt with a dash, not a slash, which a Windows shell
-# would take for paths and rewrite. The windows subsystem, as javaw.exe: a
-# console program gets a console window.
+# kernel32.lib comes from the IMPORT lines of dgpuj.c; the stub is a bare MZ
+# header. Options start with `-`: a Windows shell rewrites `/` as a path.
+# The windows subsystem, as javaw.exe: a console program gets a console window.
 $(BIN): dgpuj.c Makefile .target
 	{ echo "LIBRARY KERNEL32.dll"; echo "EXPORTS"; \
 	  sed -n 's/^IMPORT .*[ *]\([A-Za-z]*\)(.*/\1/p' dgpuj.c; } > kernel32.def
@@ -75,9 +65,8 @@ BIN := dgpuj
 ifneq (,$(findstring -apple-,$(TARGET)))
 FLAGS := -arch $(patsubst aarch64,arm64,$(firstword $(subst -, ,$(TARGET))))
 else
-# Static, so that it asks nothing of the libc it meets. Against glibc that is
-# most of a megabyte; with CC=musl-gcc it is a few kilobytes, which is how a
-# release is built.
+# Static, so that it needs nothing of the host's libc. Releases use
+# CC=musl-gcc, which makes it a few kilobytes.
 FLAGS := -static
 endif
 

@@ -1,73 +1,54 @@
 # dgpuj
 
-`java`, on the machine's **discrete GPU**.
+Runs `java` on the **discrete GPU**.
 
 ```
 dgpuj <java> <whatever java takes>
 ```
 
-`<java>` is a path to a `java`, or the bare word for the one on `PATH`. dgpuj
-goes in front of a launch line the way `nice` does:
+`<java>` is a path to a `java`, or `java` for the one on `PATH`:
 
 ```
 dgpuj C:\jdk-17\bin\java.exe -Xmx4G -cp client.jar;lib\* net.minecraft.client.main.Main
-dgpuj java -jar server.jar
+dgpuj java -jar game.jar
 ```
 
-## Why
+The rest of the line goes to the JDK's own launcher, as with `java`.
 
-On a hybrid laptop a Java game starts on the integrated GPU. Which GPU a
-program gets is decided for the process that draws, and on Windows by looking
-at that process's executable, so a wrapper that merely starts `java.exe`
-changes nothing. dgpuj *is* that `java`, with the hint.
+## How
 
-| OS          | What dgpuj does                                                                                                                                           |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Windows** | Exports `NvOptimusEnablement` / `AmdPowerXpressRequestHighPerformance` from the exe, then makes `javaw.exe`'s one call, `JLI_Launch`, into the JDK's `jli.dll`. |
-| **Linux**   | Sets the NVIDIA PRIME render-offload variables, if that driver is loaded and you have not set them, then runs the rest of the line.                        |
-| **macOS**   | Runs the rest of the line. There is nothing to force.                                                                                                     |
+| OS          | What dgpuj does                                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows** | Exports `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, then launches the JVM through the JDK's `jli.dll`, as `javaw.exe` does. |
+| **Linux**   | Sets the NVIDIA PRIME render-offload variables, if that driver is loaded and they are not set, then runs `java`.                                     |
+| **macOS**   | Runs `java`.                                                                                                                                          |
 
-Everything after `<java>` is read by the JDK's own launcher, so `-jar`,
-`-cp lib\*`, `@argfiles`, agents and the rest behave exactly as under `java`.
+Windows picks the GPU by the executable of the process that draws, so dgpuj
+has to be that process rather than start `java.exe`.
 
-As `javaw`, it opens no console window on Windows: output goes only where the
-parent sends it, and launch errors appear in a message box.
+As `javaw`, it opens no console window: output goes only where the parent
+sends it, and launch errors appear in a message box.
 
 ## Which Java
 
-Any from 8 on, JDK or JRE.
+Java 8 or later, JDK or JRE. On Windows:
 
-- **A path** is that Java. Either slash, with `.exe` or without.
-- **The bare word** is the one on `PATH`. On Windows there has to be a real
-  Java `bin` there, not only an installer's `java.exe` shim.
-- **Java 8 on Windows** has to have `dgpuj.exe` beside its `java.exe`, in the
-  JDK's `bin`, and be given the bare word. Java 8 finds itself from where its
-  launcher is.
-
-On Windows a Java that is not there is exit code 1 and no message: see below.
-
-## It fits in one TCP packet
-
-The Windows exe is 1,392 bytes. An Ethernet packet carries 1,460. Nothing
-needed this, and CI fails if it stops being true.
-
-It got there by having no C runtime and asking `jli.dll` for whatever it would
-have brought: memory, the splitting of the command line, the launch. What it
-gave up is the room to say what went wrong.
+- `java` on `PATH` has to be a real Java `bin`, not an installer's shim.
+- Java 8 needs `dgpuj.exe` in its `bin`, given the bare word `java`.
+- A `<java>` that is not there exits with 1 and no message.
 
 ## Build
 
 ```
-make                    # ./dgpuj or ./dgpuj.exe, for this machine
-make TARGET=<triple>    # for another, named as the release archives are
-make test               # launches $JAVA_HOME through it, on every path the tests know
+make                    # for this machine
+make TARGET=<triple>    # for another, e.g. x86_64-pc-windows-msvc
+make test               # tests against $JAVA_HOME, a JDK
 ```
 
-A Windows target builds on any machine with clang, lld-link and llvm-dlltool.
-The tests are a Java program and run in CI on Java 8, 17 and 25, on Windows
-(x64 and ARM), Linux and macOS.
+Windows targets build anywhere with clang, lld-link and llvm-dlltool. The x64
+exe is 1,392 bytes, which fits in one TCP packet; CI keeps it that way.
 
-[Releases](https://github.com/harmoniya-net/dgpuj/releases) carry one archive
+[Releases](https://github.com/harmoniya-net/dgpuj/releases) have one archive
 per target, with the binary at its root.
 
 ## License

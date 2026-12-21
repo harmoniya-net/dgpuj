@@ -14,13 +14,11 @@ import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 
 /**
- * dgpuj against a real JDK: the launches a `java` would make, and the ones
- * that went wrong under a dgpuj and not under `java`.
+ * Real launches through dgpuj, of the JDK this runs on.
  *
  * <pre>java Tests &lt;dgpuj&gt; &lt;directory of the compiled tests&gt;</pre>
  *
- * The JDK launched is the one this runs on. `OTHER_JAVA_HOME` is a second
- * one, a stranger to put on PATH. Written for Java 8, the oldest it tests.
+ * `OTHER_JAVA_HOME` is a second JDK, to put on PATH. Java 8 compatible.
  */
 public class Tests {
     static final String OS = System.getProperty("os.name").toLowerCase();
@@ -30,19 +28,19 @@ public class Tests {
     static final boolean CI = System.getenv("CI") != null;
     static final String E_ACUTE = "café";
 
-    /** `java.home` is a Java 8 JDK's `jre`; the JDK itself is what holds `bin/javac`. */
+    /** On Java 8, `java.home` is the JDK's `jre`. */
     static final File JAVA_HOME = jdk();
     static final boolean JAVA_8 = System.getProperty("java.version").startsWith("1.");
-    /** Java 8 on Windows finds itself from its launcher's place, so dgpuj is put there. */
+    /** Java 8 on Windows needs dgpuj in its `bin`. */
     static final boolean BESIDE = WINDOWS && JAVA_8;
 
     static File dgpuj;
-    /** The word dgpuj is given for `java`: a path, or the bare name where it is beside one. */
+    /** dgpuj's `<java>`: a path, or `java` when BESIDE. */
     static String java;
-    /** `Probe.class`, in a directory with a letter outside ASCII in its name. */
+    /** `Probe.class`, in a directory with a non-ASCII name. */
     static File classes;
     static File agentJar;
-    /** `Probe`, as a jar that names it as its main class, alone in a directory. */
+    /** A jar with `Probe` as its main class, alone in its directory. */
     static File probeJar;
 
     interface Test {
@@ -68,7 +66,7 @@ public class Tests {
 
     public static void main(String[] args) throws Exception {
         File built = new File(args[1]).getAbsoluteFile();
-        // A shell on Windows will say `dgpuj` is there when `dgpuj.exe` is.
+        // `dgpuj` for `dgpuj.exe`, as a Windows shell takes it.
         String binary = WINDOWS && !args[0].endsWith(".exe") ? args[0] + ".exe" : args[0];
         setUp(new File(binary).getCanonicalFile(), built);
 
@@ -94,17 +92,15 @@ public class Tests {
             same(hex("Probe prop sun.java.command"), out);
         });
 
-        // Modules are Java 9's, and so are their options.
+        // Java 9 and later.
         test("takes module options as two words", !JAVA_8, () -> {
             List<String> vm = list(
                 "--add-opens", "java.base/java.lang=ALL-UNNAMED", "--add-modules", "java.logging");
             same(hex("x"), probe(vm, "echo", "x").stdout());
         });
 
-        // A `-javaagent` makes the VM load `instrument`, which wants `java` and
-        // `jli` by bare name, before it has loaded its own. With another JDK
-        // on PATH, Windows gave it that one's, and the first name lookup then
-        // failed with "platform encoding not initialized".
+        // An agent loads `instrument`, which loads java.dll and jli.dll by bare
+        // name. They once came from the other JDK on PATH, and lookups failed.
         test("resolves a name under an agent with another java on PATH", true, () -> {
             String other = System.getenv("OTHER_JAVA_HOME");
             check(other != null || !CI, "no second JDK: set OTHER_JAVA_HOME");
@@ -128,22 +124,19 @@ public class Tests {
             same(hex("y"), dgpuj(java, "-cp", jars, "Probe", "echo", "y").stdout());
         });
 
-        // A launch line for macOS says `-XstartOnFirstThread`, which is the
-        // launcher's own: a VM handed it refuses it as an option it does not know.
+        // A launcher option, which the VM would refuse.
         test("starts on the first thread when asked", MAC, () -> {
             same("1", probe(list("-XstartOnFirstThread"), "first-thread").stdout());
         });
 
-        // `dgpuj java ...`: the bare word is the `java` on PATH, as it is to a
-        // shell. Not for Java 8 on Windows, which PATH cannot find.
+        // Not for Java 8 on Windows, which has to be BESIDE.
         test("is the java on PATH when given the bare word", !BESIDE, () -> {
             Launch launch = dgpuj("java", "-cp", classes.getPath(), "Probe", "prop", "java.home");
             launch.pathFirst(new File(JAVA_HOME, "bin"));
             samePath(hex(System.getProperty("java.home")), launch.stdout());
         });
 
-        // Installed in a JDK's `bin`, dgpuj is that JDK's, as `java.exe` is,
-        // whatever PATH would have said.
+        // In a JDK's `bin`, dgpuj uses that JDK, whatever is on PATH.
         test("is the java it is installed beside", WINDOWS, () -> {
             File copy = new File(new File(JAVA_HOME, "bin"), "dgpuj-installed.exe");
             Files.copy(dgpuj.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -165,8 +158,7 @@ public class Tests {
             same(hex("w"), dgpuj(slashed, "-cp", classes.getPath(), "Probe", "echo", "w").stdout());
         });
 
-        // What the Windows binary is for and must not need: the symbols a GPU
-        // driver looks up in the executable, and no C runtime beside it.
+        // The exports GPU drivers look for, and no C runtime.
         test("exports the GPU symbols and needs no runtime", WINDOWS, () -> {
             String exe = new String(Files.readAllBytes(dgpuj.toPath()), StandardCharsets.ISO_8859_1);
             check(exe.contains("NvOptimusEnablement"), "no NvOptimusEnablement");
@@ -183,15 +175,13 @@ public class Tests {
             same(2, subsystem); // IMAGE_SUBSYSTEM_WINDOWS_GUI; a console's is 3
         });
 
-        // One TCP segment over Ethernet: 1500, less 20 of IP and 20 of TCP.
-        // On ARM an image has to carry its relocations, and does not fit.
+        // One TCP segment over Ethernet. Not on ARM, which needs relocations.
         boolean x64 = System.getProperty("os.arch").equals("amd64");
         test("fits in one TCP packet", WINDOWS && x64, () -> {
             check(dgpuj.length() <= 1460, dgpuj.length() + " bytes");
         });
 
-        // The PRIME variables are set only where the NVIDIA driver is loaded,
-        // and never over what the caller chose.
+        // Only with the NVIDIA driver loaded, and never over the caller's value.
         test("leaves a GPU variable the caller set", LINUX, () -> {
             Launch launch = probe(none(), "env", "__NV_PRIME_RENDER_OFFLOAD");
             launch.env("__NV_PRIME_RENDER_OFFLOAD", "0");
@@ -274,7 +264,7 @@ public class Tests {
 
         Launch(List<String> command) {
             builder = new ProcessBuilder(command);
-            // Not a JDK to fall back on: a launch finds it as the test says, or fails.
+            // No fallback: a launch finds Java as the test says, or fails.
             builder.environment().remove("JAVA_HOME");
         }
 
@@ -282,7 +272,7 @@ public class Tests {
             builder.environment().put(key, value);
         }
 
-        /** Put a directory ahead of everything on PATH, whatever case Windows spells it in. */
+        /** Puts a directory first on PATH, whatever its case on Windows. */
         void pathFirst(File dir) {
             Map<String, String> env = builder.environment();
             String key = "PATH";
@@ -296,7 +286,7 @@ public class Tests {
         }
 
         Result run() throws Exception {
-            // Into files, so that neither stream can fill a pipe nobody is reading.
+            // Files, not pipes, which could fill and block.
             File out = File.createTempFile("dgpuj", ".out");
             File err = File.createTempFile("dgpuj", ".err");
             try {
@@ -309,7 +299,7 @@ public class Tests {
             }
         }
 
-        /** What it printed, having succeeded. */
+        /** What it printed, having exited with 0. */
         String stdout() throws Exception {
             Result result = run();
             check(result.code == 0, result.toString());
@@ -365,7 +355,7 @@ public class Tests {
         check(expected.equals(actual), "expected " + expected + "\n but got " + actual);
     }
 
-    /** As `same`, for paths spelled in hex: Windows does not mind the case of a letter. */
+    /** `same` for paths in hex, ignoring case on Windows. */
     static void samePath(String expected, String actual) {
         if (WINDOWS) {
             same(unhex(expected).toLowerCase(), unhex(actual).toLowerCase());
