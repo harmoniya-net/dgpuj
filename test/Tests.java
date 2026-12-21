@@ -174,6 +174,15 @@ public class Tests {
             check(!exe.toLowerCase().contains("vcruntime"), "needs a C runtime");
         });
 
+        // A console program gets a console window, so dgpuj is a GUI one, as
+        // javaw.exe is. The subsystem is 68 bytes into the optional header.
+        test("opens no console window", WINDOWS, () -> {
+            byte[] exe = Files.readAllBytes(dgpuj.toPath());
+            int pe = (exe[0x3c] & 0xff) | (exe[0x3d] & 0xff) << 8;
+            int subsystem = (exe[pe + 24 + 68] & 0xff) | (exe[pe + 24 + 69] & 0xff) << 8;
+            same(2, subsystem); // IMAGE_SUBSYSTEM_WINDOWS_GUI; a console's is 3
+        });
+
         // One TCP segment over Ethernet: 1500, less 20 of IP and 20 of TCP.
         // On ARM an image has to carry its relocations, and does not fit.
         boolean x64 = System.getProperty("os.arch").equals("amd64");

@@ -53,7 +53,8 @@ endif
 # kernel32's import library is made from the names dgpuj.c declares, and the
 # stub is what a PE has to begin with and no program for DOS after it. The
 # linker's options are spelt with a dash, not a slash, which a Windows shell
-# would take for paths and rewrite.
+# would take for paths and rewrite. The windows subsystem, as javaw.exe: a
+# console program gets a console window.
 $(BIN): dgpuj.c Makefile .target
 	{ echo "LIBRARY KERNEL32.dll"; echo "EXPORTS"; \
 	  sed -n 's/^IMPORT .*[ *]\([A-Za-z]*\)(.*/\1/p' dgpuj.c; } > kernel32.def
@@ -62,7 +63,7 @@ $(BIN): dgpuj.c Makefile .target
 	head -c 62 /dev/zero >> stub.bin
 	clang --target=$(TARGET) -Oz -ffreestanding -fno-stack-protector \
 		-mno-stack-arg-probe $(WARNINGS) -c dgpuj.c -o dgpuj.obj
-	lld-link -nologo -out:$@ -entry:entry -subsystem:console -nodefaultlib \
+	lld-link -nologo -out:$@ -entry:entry -subsystem:windows -nodefaultlib \
 		-stub:stub.bin -noimplib $(LAYOUT) dgpuj.obj kernel32.lib
 	rm -f kernel32.def kernel32.lib dgpuj.obj stub.bin
 	@echo "$@: $$(wc -c < $@ | tr -d ' ') bytes"

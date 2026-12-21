@@ -23,12 +23,15 @@ changes nothing. dgpuj *is* that `java`, with the hint.
 
 | OS          | What dgpuj does                                                                                                                                           |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Windows** | Exports `NvOptimusEnablement` / `AmdPowerXpressRequestHighPerformance` from the exe, then makes `java.exe`'s one call, `JLI_Launch`, into the JDK's `jli.dll`. |
+| **Windows** | Exports `NvOptimusEnablement` / `AmdPowerXpressRequestHighPerformance` from the exe, then makes `javaw.exe`'s one call, `JLI_Launch`, into the JDK's `jli.dll`. |
 | **Linux**   | Sets the NVIDIA PRIME render-offload variables, if that driver is loaded and you have not set them, then runs the rest of the line.                        |
 | **macOS**   | Runs the rest of the line. There is nothing to force.                                                                                                     |
 
 Everything after `<java>` is read by the JDK's own launcher, so `-jar`,
 `-cp lib\*`, `@argfiles`, agents and the rest behave exactly as under `java`.
+
+As `javaw`, it opens no console window on Windows: output goes only where the
+parent sends it, and launch errors appear in a message box.
 
 ## Which Java
 

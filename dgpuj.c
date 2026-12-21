@@ -131,12 +131,13 @@ void entry(void)
         argv[i] = args[i].arg;
     argv[argc] = 0;
 
-    /* The constants `java.exe` is built with: no arguments of its own,
-     * wildcards in the class path expanded, a console. Its names for itself
+    /* The constants `javaw.exe` is built with: no arguments of its own,
+     * wildcards in the class path expanded, launch errors in a message box,
+     * there being no console. Its names for itself
      * are only ever printed, and its version only compared with the
      * registry's by a Java 8 that has already failed to find itself. */
     ExitProcess(((JliLaunch)GetProcAddress(jli, "JLI_Launch"))(
-        argc, argv, 0, 0, 0, 0, java, java, java, java, 0, 1, 0, 0));
+        argc, argv, 0, 0, 0, 0, java, java, java, java, 0, 1, 1, 0));
 }
 
 #else /* Linux and macOS */
