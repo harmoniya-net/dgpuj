@@ -1,6 +1,8 @@
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -175,10 +177,18 @@ public class Tests {
             same(2, subsystem); // IMAGE_SUBSYSTEM_WINDOWS_GUI; a console's is 3
         });
 
-        // One TCP segment over Ethernet. Not on ARM, which needs relocations.
-        boolean x64 = System.getProperty("os.arch").equals("amd64");
-        test("fits in one TCP packet", WINDOWS && x64, () -> {
-            check(dgpuj.length() <= 1460, dgpuj.length() + " bytes");
+        // An antivirus is wary of a section both writable and executable, and
+        // of an image at a fixed address.
+        test("is laid out as an ordinary exe", WINDOWS, () -> {
+            ByteBuffer exe = ByteBuffer.wrap(Files.readAllBytes(dgpuj.toPath()))
+                    .order(ByteOrder.LITTLE_ENDIAN);
+            int pe = exe.getInt(0x3c);
+            check((exe.getShort(pe + 24 + 70) & 0x40) != 0, "no DYNAMIC_BASE");
+            int sections = pe + 24 + exe.getShort(pe + 20);
+            for (int i = 0; i < exe.getShort(pe + 6); i++) {
+                int flags = exe.getInt(sections + 40 * i + 36);
+                check((flags & 0xa0000000) != 0xa0000000, "section " + i + " is writable and executable");
+            }
         });
 
         // Only with the NVIDIA driver loaded, and never over the caller's value.

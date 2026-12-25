@@ -32,30 +32,24 @@ BIN := dgpuj.exe
 
 ifeq ($(TARGET),x86_64-pc-windows-msvc)
 MACHINE := i386:x86-64
-# One section at a fixed address, with no relocations: under one TCP packet.
-LAYOUT := -align:4 -filealign:4 -fixed -dynamicbase:no -ignore:4108 \
-	-merge:.rdata=.text -merge:.data=.text -merge:.pdata=.text \
-	-section:.text,erw
 else
-# ARM64 images must be relocatable, so an ordinary layout.
 MACHINE := arm64
-LAYOUT :=
 endif
 
-# kernel32.lib comes from the IMPORT lines of dgpuj.c; the stub is a bare MZ
-# header. Options start with `-`: a Windows shell rewrites `/` as a path.
+# kernel32.lib comes from the IMPORT lines of dgpuj.c. Options start with `-`:
+# a Windows shell rewrites `/` as a path.
 # The windows subsystem, as javaw.exe: a console program gets a console window.
+# The layout is the linker's own: packed smaller, into a single writable and
+# executable section, the exe looks like malware to an antivirus.
 $(BIN): dgpuj.c Makefile .target
 	{ echo "LIBRARY KERNEL32.dll"; echo "EXPORTS"; \
 	  sed -n 's/^IMPORT .*[ *]\([A-Za-z]*\)(.*/\1/p' dgpuj.c; } > kernel32.def
 	llvm-dlltool -m $(MACHINE) -d kernel32.def -l kernel32.lib
-	printf 'MZ' > stub.bin
-	head -c 62 /dev/zero >> stub.bin
 	clang --target=$(TARGET) -Oz -ffreestanding -fno-stack-protector \
 		-mno-stack-arg-probe $(WARNINGS) -c dgpuj.c -o dgpuj.obj
 	lld-link -nologo -out:$@ -entry:entry -subsystem:windows -nodefaultlib \
-		-stub:stub.bin -noimplib $(LAYOUT) dgpuj.obj kernel32.lib
-	rm -f kernel32.def kernel32.lib dgpuj.obj stub.bin
+		-noimplib dgpuj.obj kernel32.lib
+	rm -f kernel32.def kernel32.lib dgpuj.obj
 	@echo "$@: $$(wc -c < $@ | tr -d ' ') bytes"
 
 else
@@ -86,4 +80,4 @@ test: $(BIN)
 	"$(JAVA_HOME)/bin/java" -cp test/out Tests ./$(BIN) test/out
 
 clean:
-	rm -rf dgpuj dgpuj.exe .target test/out kernel32.def kernel32.lib dgpuj.obj stub.bin
+	rm -rf dgpuj dgpuj.exe .target test/out kernel32.def kernel32.lib dgpuj.obj
