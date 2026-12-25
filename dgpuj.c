@@ -14,9 +14,9 @@
 #ifdef _WIN32
 
 /*
- * No C runtime, which keeps the exe under one TCP packet: jli.dll allocates,
- * splits the command line and launches. If <java> has no jli.dll, dgpuj
- * exits with 1 and no message.
+ * No C runtime, so no VCRUNTIME140.dll to need: jli.dll allocates, splits the
+ * command line and launches. If <java> has no jli.dll, dgpuj exits with 1 and
+ * no message.
  */
 
 typedef unsigned long DWORD;

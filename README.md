@@ -45,8 +45,7 @@ make TARGET=<triple>    # for another, e.g. x86_64-pc-windows-msvc
 make test               # tests against $JAVA_HOME, a JDK
 ```
 
-Windows targets build anywhere with clang, lld-link and llvm-dlltool. The x64
-exe is 1,392 bytes, which fits in one TCP packet; CI keeps it that way.
+Windows targets build anywhere with clang, lld-link and llvm-dlltool.
 
 [Releases](https://github.com/harmoniya-net/dgpuj/releases) have one archive
 per target, with the binary at its root.
